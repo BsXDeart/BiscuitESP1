@@ -1,0 +1,154 @@
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local LocalPlayer = Players.LocalPlayer
+
+local espEnabled = false
+local activeObjects = {}
+
+-- ===== UI =====
+local screenGui = Instance.new("ScreenGui")
+screenGui.ResetOnSpawn = false
+screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 150, 0, 90)
+mainFrame.Position = UDim2.new(0, 20, 0, 20)
+mainFrame.BackgroundColor3 = Color3.fromRGB(30,30,30)
+mainFrame.BackgroundTransparency = 0.5 -- โปร่งใส 50%
+mainFrame.BorderSizePixel = 0
+mainFrame.Active = true
+mainFrame.Draggable = true
+mainFrame.Parent = screenGui
+
+-- ชื่อด้านบน
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1,0,0,25)
+title.BackgroundTransparency = 1
+title.Text = "มองเพลเยอร์"
+title.TextColor3 = Color3.new(1,1,1)
+title.Font = Enum.Font.GothamBold
+title.TextScaled = true
+title.Parent = mainFrame
+
+-- พื้นหลังสวิตช์
+local switchBG = Instance.new("Frame")
+switchBG.Size = UDim2.new(0, 60, 0, 25)
+switchBG.Position = UDim2.new(0.5, -30, 0, 35)
+switchBG.BackgroundColor3 = Color3.fromRGB(200,50,50)
+switchBG.BorderSizePixel = 0
+switchBG.Parent = mainFrame
+
+local corner = Instance.new("UICorner", switchBG)
+corner.CornerRadius = UDim.new(1,0)
+
+-- ปุ่มเลื่อน
+local knob = Instance.new("Frame")
+knob.Size = UDim2.new(0, 23, 0, 23)
+knob.Position = UDim2.new(0, 1, 0, 1)
+knob.BackgroundColor3 = Color3.new(1,1,1)
+knob.BorderSizePixel = 0
+knob.Parent = switchBG
+
+local knobCorner = Instance.new("UICorner", knob)
+knobCorner.CornerRadius = UDim.new(1,0)
+
+-- เครดิต
+local credit = Instance.new("TextLabel")
+credit.Size = UDim2.new(1,0,0,20)
+credit.Position = UDim2.new(0,0,1,-20)
+credit.BackgroundTransparency = 1
+credit.Text = "นายบิสกับนายเอิร์ท"
+credit.TextColor3 = Color3.fromRGB(200,200,200)
+credit.TextScaled = true
+credit.Font = Enum.Font.Gotham
+credit.Parent = mainFrame
+
+-- ===== ESP Function =====
+local function addESP(player, character)
+	if player == LocalPlayer then return end
+	if not espEnabled then return end
+	
+	if character:FindFirstChild("RedAuraESP") then return end
+	
+	local highlight = Instance.new("Highlight")
+	highlight.Name = "RedAuraESP"
+	highlight.FillColor = Color3.fromRGB(255,0,0)
+	highlight.FillTransparency = 0.5
+	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	highlight.Parent = character
+	
+	local head = character:FindFirstChild("Head")
+	if head then
+		local billboard = Instance.new("BillboardGui")
+		billboard.Size = UDim2.new(0,100,0,20)
+		billboard.StudsOffset = Vector3.new(0,2,0)
+		billboard.AlwaysOnTop = true
+		billboard.Parent = head
+		
+		local nameLabel = Instance.new("TextLabel")
+		nameLabel.Size = UDim2.new(1,0,1,0)
+		nameLabel.BackgroundTransparency = 1
+		nameLabel.Text = player.Name
+		nameLabel.TextColor3 = Color3.new(1,1,1)
+		nameLabel.TextScaled = true
+		nameLabel.Font = Enum.Font.Gotham
+		nameLabel.Parent = billboard
+		
+		activeObjects[player] = {highlight, billboard}
+	end
+end
+
+local function removeAllESP()
+	for _, objs in pairs(activeObjects) do
+		for _, obj in pairs(objs) do
+			if obj then obj:Destroy() end
+		end
+	end
+	activeObjects = {}
+end
+
+local function setupPlayer(player)
+	player.CharacterAdded:Connect(function(character)
+		addESP(player, character)
+	end)
+	if player.Character then
+		addESP(player, player.Character)
+	end
+end
+
+-- ===== Toggle Animation =====
+local function toggleESP()
+	espEnabled = not espEnabled
+	
+	local goalKnob = {}
+	local goalBG = {}
+	
+	if espEnabled then
+		goalKnob.Position = UDim2.new(1, -24, 0, 1)
+		goalBG.BackgroundColor3 = Color3.fromRGB(50,200,50)
+		
+		for _, player in pairs(Players:GetPlayers()) do
+			setupPlayer(player)
+		end
+	else
+		goalKnob.Position = UDim2.new(0, 1, 0, 1)
+		goalBG.BackgroundColor3 = Color3.fromRGB(200,50,50)
+		removeAllESP()
+	end
+	
+	local tweenInfo = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(knob, tweenInfo, goalKnob):Play()
+	TweenService:Create(switchBG, tweenInfo, goalBG):Play()
+end
+
+switchBG.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		toggleESP()
+	end
+end)
+
+Players.PlayerAdded:Connect(function(player)
+	if espEnabled then
+		setupPlayer(player)
+	end
+end)
